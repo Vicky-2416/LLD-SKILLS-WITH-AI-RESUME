@@ -57,11 +57,25 @@ type ResumeBuilderData = {
   links: ResumeLinks;
 };
 
+type ResumeTemplate = "classic" | "modern" | "minimal";
+
 type StepPageProps = {
   stepId: string;
 };
 
 const STORAGE_KEY = "resumeBuilderData";
+const TEMPLATE_STORAGE_KEY = "resumeBuilderTemplate";
+const ACTION_VERBS = [
+  "built",
+  "developed",
+  "designed",
+  "implemented",
+  "led",
+  "improved",
+  "created",
+  "optimized",
+  "automated",
+];
 
 const createId = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -166,6 +180,26 @@ const hasNumberInImpactText = (entries: string[]) => {
   return entries.some((entry) => matcher.test(entry));
 };
 
+const startsWithActionVerb = (bullet: string) => {
+  const firstWord = bullet
+    .trim()
+    .replace(/^[-*•\s]+/, "")
+    .split(/\s+/)[0]
+    ?.replace(/[^\w]/g, "")
+    .toLowerCase();
+  return firstWord ? ACTION_VERBS.includes(firstWord) : true;
+};
+
+const hasNumericIndicator = (bullet: string) => /(\d|%|\b[xX]\b|\b[kK]\b)/.test(bullet);
+
+const getTemplateFromStorage = (): ResumeTemplate => {
+  const saved = localStorage.getItem(TEMPLATE_STORAGE_KEY);
+  if (saved === "classic" || saved === "modern" || saved === "minimal") {
+    return saved;
+  }
+  return "classic";
+};
+
 export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
   const navigate = useNavigate();
 
@@ -187,6 +221,7 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
   }, [stepIndex, navigate]);
 
   const [proof, setProof] = useState<ProofState>(initialProof);
+  const [template, setTemplate] = useState<ResumeTemplate>(getTemplateFromStorage);
   const [resumeData, setResumeData] = useState<ResumeBuilderData>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -199,6 +234,10 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(resumeData));
   }, [resumeData]);
+
+  useEffect(() => {
+    localStorage.setItem(TEMPLATE_STORAGE_KEY, template);
+  }, [template]);
 
   const summaryWords = useMemo(() => countWords(resumeData.summary), [resumeData.summary]);
   const skillItems = useMemo(() => parseSkills(resumeData.skills), [resumeData.skills]);
@@ -281,6 +320,32 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
     nonEmptyExperience.length,
     hasProfessionalLink,
     educationComplete,
+  ]);
+
+  const topImprovements = useMemo(() => {
+    const items: string[] = [];
+    if (nonEmptyProjects.length < 2) {
+      items.push("Add at least one more project to showcase breadth.");
+    }
+    if (!measurableImpact) {
+      items.push("Add measurable impact (numbers) in your bullets.");
+    }
+    if (summaryWords < 40) {
+      items.push("Expand your summary to at least 40 words.");
+    }
+    if (skillItems.length < 8) {
+      items.push("Expand skills to at least 8 relevant items.");
+    }
+    if (nonEmptyExperience.length < 1) {
+      items.push("Add internship, freelance, or project-based experience.");
+    }
+    return items.slice(0, 3);
+  }, [
+    nonEmptyProjects.length,
+    measurableImpact,
+    summaryWords,
+    skillItems.length,
+    nonEmptyExperience.length,
   ]);
 
   const hasMeaningfulContent =
@@ -387,6 +452,32 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
     }));
   };
 
+  const renderBulletGuidance = (bulletsText: string, keyPrefix: string) => {
+    const bulletLines = splitBullets(bulletsText);
+    if (bulletLines.length === 0) return null;
+
+    return (
+      <div className="kn-bullet-guidance">
+        {bulletLines.map((bullet, index) => {
+          const lineSuggestions: string[] = [];
+          if (!startsWithActionVerb(bullet)) {
+            lineSuggestions.push("Start with a strong action verb.");
+          }
+          if (!hasNumericIndicator(bullet)) {
+            lineSuggestions.push("Add measurable impact (numbers).");
+          }
+          if (lineSuggestions.length === 0) return null;
+
+          return (
+            <p key={`${keyPrefix}-${index}`} className="kn-bullet-guidance__item">
+              Bullet {index + 1}: {lineSuggestions.join(" ")}
+            </p>
+          );
+        })}
+      </div>
+    );
+  };
+
   const handleNext = () => {
     if (!hasMeaningfulContent) return;
     if (stepIndex === STEPS.length - 1) {
@@ -417,6 +508,20 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
                 <div>
                   <h2 className="kn-heading-secondary">Resume Content</h2>
                   <p className="kn-body">All fields auto-save locally as you type.</p>
+                  <div className="kn-template-tabs" role="tablist" aria-label="Builder templates">
+                    {(["classic", "modern", "minimal"] as ResumeTemplate[]).map((option) => (
+                      <button
+                        key={`builder-${option}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={template === option}
+                        className={`kn-template-tab ${template === option ? "is-active" : ""}`}
+                        onClick={() => setTemplate(option)}
+                      >
+                        {option[0].toUpperCase() + option.slice(1)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <section className="kn-stack kn-stack--16">
@@ -488,6 +593,7 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
                         value={entry.bullets}
                         onChange={(e) => updateExperience(entry.id, "bullets", e.target.value)}
                       />
+                      {renderBulletGuidance(entry.bullets, `${entry.id}-exp`)}
                       <div className="kn-button-row">
                         <Button
                           type="button"
@@ -529,6 +635,7 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
                         value={entry.bullets}
                         onChange={(e) => updateProject(entry.id, "bullets", e.target.value)}
                       />
+                      {renderBulletGuidance(entry.bullets, `${entry.id}-proj`)}
                       <div className="kn-button-row">
                         <Button
                           type="button"
@@ -579,7 +686,21 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
             <Card>
               <div className="kn-stack kn-stack--16">
                 <h2 className="kn-heading-secondary">Live Preview</h2>
-                <div className="kn-preview">
+                <div className="kn-template-tabs" role="tablist" aria-label="Preview templates">
+                  {(["classic", "modern", "minimal"] as ResumeTemplate[]).map((option) => (
+                    <button
+                      key={`preview-${option}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={template === option}
+                      className={`kn-template-tab ${template === option ? "is-active" : ""}`}
+                      onClick={() => setTemplate(option)}
+                    >
+                      {option[0].toUpperCase() + option.slice(1)}
+                    </button>
+                  ))}
+                </div>
+                <div className={`kn-preview kn-preview--${template}`}>
                   {resumeData.summary.trim() !== "" && (
                     <section className="kn-preview-section">
                       <h3>Summary</h3>
@@ -701,6 +822,19 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
                   <div className="kn-score-meter__fill" style={{ width: `${atsScore}%` }} />
                 </div>
                 <div className="kn-score-value">{atsScore}/100</div>
+              </section>
+
+              <section className="kn-stack kn-stack--16">
+                <h3 className="kn-heading-tertiary">Top 3 Improvements</h3>
+                {topImprovements.length > 0 ? (
+                  <ul className="kn-suggestion-list">
+                    {topImprovements.map((item, index) => (
+                      <li key={`${item}-${index}`}>{item}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="kn-body-small">No high-priority improvements detected.</p>
+                )}
               </section>
 
               <section className="kn-stack kn-stack--16">
