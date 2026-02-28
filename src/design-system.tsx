@@ -59,9 +59,14 @@ export const PageShell: React.FC<PageShellProps> = ({ primary, secondary }) => {
   );
 };
 
-export const Card: React.FC<React.PropsWithChildren> = ({ children }) => (
-  <section className="kn-card">{children}</section>
-);
+type CardProps = React.PropsWithChildren<{
+  className?: string;
+}>;
+
+export const Card: React.FC<CardProps> = ({ children, className = "" }) => {
+  const classes = ["kn-card", className].filter(Boolean).join(" ");
+  return <section className={classes}>{children}</section>;
+};
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
 

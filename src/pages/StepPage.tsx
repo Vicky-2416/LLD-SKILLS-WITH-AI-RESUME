@@ -49,6 +49,8 @@ type ResumeLinks = {
 };
 
 type ResumeBuilderData = {
+  name: string;
+  contact: string;
   summary: string;
   education: Education;
   experience: ExperienceEntry[];
@@ -81,6 +83,8 @@ const createId = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 const defaultResumeData: ResumeBuilderData = {
+  name: "",
+  contact: "",
   summary: "",
   education: {
     school: "",
@@ -136,6 +140,8 @@ const normalizeStoredData = (raw: unknown): ResumeBuilderData => {
     : defaultResumeData.projects;
 
   return {
+    name: data.name || "",
+    contact: data.contact || "",
     summary: data.summary || "",
     education: {
       school: data.education?.school || "",
@@ -222,6 +228,7 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
 
   const [proof, setProof] = useState<ProofState>(initialProof);
   const [template, setTemplate] = useState<ResumeTemplate>(getTemplateFromStorage);
+  const [exportWarning, setExportWarning] = useState("");
   const [resumeData, setResumeData] = useState<ResumeBuilderData>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -349,6 +356,8 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
   ]);
 
   const hasMeaningfulContent =
+    resumeData.name.trim() !== "" ||
+    resumeData.contact.trim() !== "" ||
     resumeData.summary.trim() !== "" ||
     nonEmptyExperience.length > 0 ||
     nonEmptyProjects.length > 0 ||
@@ -372,6 +381,14 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
 
   const updateSummary = (summary: string) => {
     setResumeData((prev) => ({ ...prev, summary }));
+  };
+
+  const updateName = (name: string) => {
+    setResumeData((prev) => ({ ...prev, name }));
+  };
+
+  const updateContact = (contact: string) => {
+    setResumeData((prev) => ({ ...prev, contact }));
   };
 
   const updateEducation = (field: keyof Education, value: string) => {
@@ -478,6 +495,94 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
     );
   };
 
+  const getExportCompletenessWarning = () => {
+    const missingName = resumeData.name.trim() === "";
+    const missingCoreExperience = nonEmptyProjects.length === 0 && nonEmptyExperience.length === 0;
+    if (missingName || missingCoreExperience) {
+      return "Your resume may look incomplete.";
+    }
+    return "";
+  };
+
+  const buildPlainTextResume = () => {
+    const lines: string[] = [];
+    const pushSection = (title: string, body: string[]) => {
+      lines.push(title);
+      if (body.length === 0) {
+        lines.push("Not provided");
+      } else {
+        lines.push(...body);
+      }
+      lines.push("");
+    };
+
+    const educationLine = [
+      resumeData.education.degree,
+      resumeData.education.field ? `in ${resumeData.education.field}` : "",
+      resumeData.education.school ? `- ${resumeData.education.school}` : "",
+      resumeData.education.graduationYear ? `(${resumeData.education.graduationYear})` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    pushSection("Name", resumeData.name.trim() ? [resumeData.name.trim()] : []);
+    pushSection("Contact", resumeData.contact.trim() ? [resumeData.contact.trim()] : []);
+    pushSection("Summary", resumeData.summary.trim() ? [resumeData.summary.trim()] : []);
+    pushSection("Education", educationLine ? [educationLine] : []);
+
+    pushSection(
+      "Experience",
+      nonEmptyExperience.flatMap((entry) => {
+        const title = [entry.role, entry.company].filter(Boolean).join(", ") || "Experience Entry";
+        const meta = entry.duration ? [entry.duration] : [];
+        const bullets = splitBullets(entry.bullets).map((bullet) => `- ${bullet}`);
+        return [title, ...meta, ...bullets, ""].filter(Boolean);
+      })
+    );
+
+    pushSection(
+      "Projects",
+      nonEmptyProjects.flatMap((entry) => {
+        const title = entry.name || "Project";
+        const desc = entry.description ? [entry.description] : [];
+        const bullets = splitBullets(entry.bullets).map((bullet) => `- ${bullet}`);
+        return [title, ...desc, ...bullets, ""].filter(Boolean);
+      })
+    );
+
+    pushSection("Skills", skillItems.length > 0 ? [skillItems.join(", ")] : []);
+
+    const links = [resumeData.links.github, resumeData.links.linkedin, resumeData.links.website]
+      .map((link) => link.trim())
+      .filter(Boolean);
+    pushSection("Links", links);
+
+    return lines.join("\n").trim();
+  };
+
+  const handlePrintExport = () => {
+    setExportWarning(getExportCompletenessWarning());
+    window.print();
+  };
+
+  const handleCopyAsText = async () => {
+    setExportWarning(getExportCompletenessWarning());
+    const plainText = buildPlainTextResume();
+    try {
+      await navigator.clipboard.writeText(plainText);
+    } catch {
+      const helper = document.createElement("textarea");
+      helper.value = plainText;
+      helper.setAttribute("readonly", "true");
+      helper.style.position = "absolute";
+      helper.style.left = "-9999px";
+      document.body.appendChild(helper);
+      helper.select();
+      document.execCommand("copy");
+      document.body.removeChild(helper);
+    }
+  };
+
   const handleNext = () => {
     if (!hasMeaningfulContent) return;
     if (stepIndex === STEPS.length - 1) {
@@ -503,7 +608,7 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
       <PageShell
         primary={
           <div className="kn-stack kn-stack--24">
-            <Card>
+            <Card className="kn-editor-card">
               <div className="kn-stack kn-stack--24">
                 <div>
                   <h2 className="kn-heading-secondary">Resume Content</h2>
@@ -523,6 +628,22 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
                     ))}
                   </div>
                 </div>
+
+                <section className="kn-stack kn-stack--16">
+                  <h3 className="kn-heading-tertiary">Basics</h3>
+                  <div className="kn-resume-grid">
+                    <Input
+                      placeholder="Full Name"
+                      value={resumeData.name}
+                      onChange={(e) => updateName(e.target.value)}
+                    />
+                    <Input
+                      placeholder="Contact (Email • Phone • Location)"
+                      value={resumeData.contact}
+                      onChange={(e) => updateContact(e.target.value)}
+                    />
+                  </div>
+                </section>
 
                 <section className="kn-stack kn-stack--16">
                   <label className="kn-label">Summary</label>
@@ -683,7 +804,7 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
               </div>
             </Card>
 
-            <Card>
+            <Card className="kn-preview-card">
               <div className="kn-stack kn-stack--16">
                 <h2 className="kn-heading-secondary">Live Preview</h2>
                 <div className="kn-template-tabs" role="tablist" aria-label="Preview templates">
@@ -700,7 +821,27 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
                     </button>
                   ))}
                 </div>
+                <div className="kn-button-row kn-export-actions">
+                  <Button type="button" variant="secondary" onClick={handlePrintExport}>
+                    Print / Save as PDF
+                  </Button>
+                  <Button type="button" onClick={handleCopyAsText}>
+                    Copy Resume as Text
+                  </Button>
+                </div>
+                {exportWarning && <p className="kn-export-warning">{exportWarning}</p>}
                 <div className={`kn-preview kn-preview--${template}`}>
+                  {(resumeData.name.trim() !== "" || resumeData.contact.trim() !== "") && (
+                    <section className="kn-preview-section kn-preview-section--identity">
+                      {resumeData.name.trim() !== "" && (
+                        <h2 className="kn-preview-name">{resumeData.name.trim()}</h2>
+                      )}
+                      {resumeData.contact.trim() !== "" && (
+                        <p className="kn-preview-contact">{resumeData.contact.trim()}</p>
+                      )}
+                    </section>
+                  )}
+
                   {resumeData.summary.trim() !== "" && (
                     <section className="kn-preview-section">
                       <h3>Summary</h3>
@@ -806,7 +947,7 @@ export const StepPage: React.FC<StepPageProps> = ({ stepId }) => {
               </div>
             </Card>
 
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end" }} className="kn-next-row">
               <Button onClick={handleNext} disabled={!hasMeaningfulContent}>
                 {stepIndex === STEPS.length - 1 ? "Go to Proof Page" : "Next Step"}
               </Button>

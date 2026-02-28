@@ -433,6 +433,16 @@ body {
     line-height: 1.45;
 }
 
+.kn-export-actions {
+    margin-bottom: 4px;
+}
+
+.kn-export-warning {
+    font-size: 0.82rem;
+    color: var(--kn-text-secondary);
+    margin: 0;
+}
+
 .kn-preview {
     border: 1px solid var(--kn-border);
     background: #ffffff;
@@ -458,6 +468,8 @@ body {
     color: #111111;
     line-height: 1.6;
     font-size: 0.98rem;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .kn-preview-section ul {
@@ -472,6 +484,8 @@ body {
     flex-direction: column;
     gap: 8px;
     margin-bottom: 14px;
+    break-inside: avoid;
+    page-break-inside: avoid;
 }
 
 .kn-preview-item h4 {
@@ -483,6 +497,25 @@ body {
 .kn-preview-meta {
     color: #52525b;
     font-size: 0.9rem;
+}
+
+.kn-preview-section--identity {
+    border-bottom: 1px solid #e4e4e7;
+    padding-bottom: 14px;
+}
+
+.kn-preview-name {
+    color: #09090b;
+    font-size: 1.6rem;
+    line-height: 1.25;
+    margin: 0;
+    font-weight: 700;
+}
+
+.kn-preview-contact {
+    margin: 4px 0 0 0;
+    color: #3f3f46;
+    font-size: 0.95rem;
 }
 
 .kn-preview--classic {
@@ -558,4 +591,79 @@ body {
     flex-direction: column;
     gap: 8px;
     color: var(--kn-text-secondary);
+}
+
+@media print {
+    @page {
+        size: auto;
+        margin: 0.5in;
+    }
+
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
+    .kn-topbar,
+    .kn-context-header,
+    .kn-main-layout__secondary,
+    .kn-proof-footer,
+    .kn-editor-card,
+    .kn-next-row,
+    .kn-export-actions,
+    .kn-export-warning,
+    .kn-template-tabs {
+        display: none !important;
+    }
+
+    .kn-main-layout {
+        display: block !important;
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .kn-main-layout__primary {
+        width: 100% !important;
+    }
+
+    .kn-preview-card {
+        border: none !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+    }
+
+    .kn-preview-card .kn-heading-secondary {
+        display: none !important;
+    }
+
+    .kn-preview {
+        border: none !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        gap: 14px !important;
+        break-inside: auto;
+        page-break-inside: auto;
+    }
+
+    .kn-preview * {
+        color: #000000 !important;
+        background: transparent !important;
+        text-shadow: none !important;
+    }
+
+    .kn-preview-section {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .kn-preview-section ul,
+    .kn-preview-section li,
+    .kn-preview-item {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
 }
